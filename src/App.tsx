@@ -36,15 +36,21 @@ import {
   ChevronUp,
   Edit2,
   Save,
-  X
+  X,
+  Calendar,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 
 interface SubItem {
   id: string;
   itemName: string;
   volume: string;
+  quantity: number;
+  unitName: string; // cth: orang, bulan, paket, eks
   unitPrice: number;
   total: number;
+  months: number[]; // Bulan aktif 1-12 (Jan-Des)
 }
 
 interface RapbsItem {
@@ -70,9 +76,25 @@ interface ArkasPriority2027 {
   allocation: number;
   ministryFunded: boolean;
   isMainTarget: boolean; // Utama vs Tidak Utama
+  isArkasFinal: boolean; // Pilihan menjadi ARKAS Final
   justification: string;
   subItems: SubItem[];
 }
+
+const MONTHS_LIST = [
+  { id: 1, name: 'Jan' },
+  { id: 2, name: 'Feb' },
+  { id: 3, name: 'Mar' },
+  { id: 4, name: 'Apr' },
+  { id: 5, name: 'Mei' },
+  { id: 6, name: 'Jun' },
+  { id: 7, name: 'Jul' },
+  { id: 8, name: 'Agu' },
+  { id: 9, name: 'Sep' },
+  { id: 10, name: 'Okt' },
+  { id: 11, name: 'Nov' },
+  { id: 12, name: 'Des' },
+];
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(false);
@@ -94,7 +116,9 @@ export default function App() {
   // Editing state for sub-items
   const [editingSubId, setEditingSubId] = useState<string | null>(null);
   const [editSubName, setEditSubName] = useState('');
-  const [editSubTotal, setEditSubTotal] = useState(0);
+  const [editSubQty, setEditSubQty] = useState(1);
+  const [editSubPrice, setEditSubPrice] = useState(0);
+  const [editSubUnit, setEditSubUnit] = useState('paket');
 
   // State for Ministry Allocation (Rp 33.000.000)
   const [ministryTotal] = useState<number>(33000000);
@@ -114,37 +138,47 @@ export default function App() {
   // Calculate totals
   const totalRapbs2026 = rapbsList.reduce((acc, item) => acc + item.total2026, 0);
   const totalArkas2027 = arkas2027Items.reduce((acc, item) => acc + item.allocation, 0);
+  const totalArkasFinal = arkas2027Items.filter(i => i.isArkasFinal).reduce((acc, item) => acc + item.allocation, 0);
   const totalMinistryAllocated = arkas2027Items
     .filter(item => item.ministryFunded)
     .reduce((acc, item) => acc + item.allocation, 0);
 
-  // Generate granular itemized sub-items for each activity
+  // Generate granular itemized sub-items with unit price, qty, unit name, and months
   const generateSubItems = (activityName: string, total: number): SubItem[] => {
-    const half1 = Math.round(total * 0.4);
-    const half2 = Math.round(total * 0.35);
-    const half3 = total - half1 - half2;
+    const part1 = Math.round(total * 0.4);
+    const part2 = Math.round(total * 0.35);
+    const part3 = total - part1 - part2;
     
     return [
       {
         id: `sub-${Date.now()}-1`,
         itemName: `Belanja Honorarium / Jasa Tenaga Pendukung (${activityName})`,
-        volume: '1 Paket / Orang',
-        unitPrice: half1,
-        total: half1
+        volume: '12 Orang x 1 Bulan',
+        quantity: 12,
+        unitName: 'orang/bln',
+        unitPrice: Math.round(part1 / 12),
+        total: part1,
+        months: [1, 3, 6, 9, 12]
       },
       {
         id: `sub-${Date.now()}-2`,
-        itemName: 'Belanja Bahan / Alat Tulis Kantor (ATK) & Penggandaan Modul',
-        volume: '1 Set Kegiatan',
-        unitPrice: half2,
-        total: half2
+        itemName: 'Belanja Alat Tulis Kantor (ATK) & Penggandaan Modul',
+        volume: '5 Paket',
+        quantity: 5,
+        unitName: 'paket',
+        unitPrice: Math.round(part2 / 5),
+        total: part2,
+        months: [1, 7]
       },
       {
         id: `sub-${Date.now()}-3`,
-        itemName: 'Belanja Konsumsi Rapat & Akomodasi Pendukung',
-        volume: 'Beberapa Kali Sesi',
-        unitPrice: half3,
-        total: half3
+        itemName: 'Belanja Konsumsi Rapat Koordinasi / Kegiatan',
+        volume: '10 Kotak x 4 Sesi',
+        quantity: 40,
+        unitName: 'kotak',
+        unitPrice: Math.round(part3 / 40),
+        total: part3,
+        months: [2, 5, 8, 11]
       }
     ];
   };
@@ -275,14 +309,16 @@ export default function App() {
             allocation: item.total2026,
             ministryFunded: index < 2 && ministryTotal > 0,
             isMainTarget: isMain,
+            isArkasFinal: isMain, // Default main target is selected as ARKAS Final
             justification: isMain ? 'Target Utama Rapor Pendidikan 2027.' : 'Kegiatan Rutin / Pendukung.',
             subItems: item.subItems
           };
         });
         setArkas2027Items(newArkasItems);
         
-        setUploadSuccessMessage(`Berhasil! ${parsedItems.length} item data dengan rincian per kegiatan telah tersimpan di [Data 2026] dan [Sortir Target 2027].`);
-        alert(`Berhasil memproses dokumen! Data kegiatan per item telah siap di Data 2026 & Sortir Target 2027.`);
+        setUploadSuccessMessage(`Berhasil! ${parsedItems.length} item data lengkap dengan nilai satuan & waktu per bulan (Jan-Des) telah siap.`);
+        alert(`Berhasil memproses dokumen! Data nilai satuan dan jadwal per bulan telah siap disortir menjadi ARKAS Final.`);
+        setActiveTab('arkas2027');
       } else {
         alert('Gagal mengekstrak item dari dokumen.');
       }
@@ -324,6 +360,7 @@ export default function App() {
       allocation: amount,
       ministryFunded: false,
       isMainTarget: true,
+      isArkasFinal: true,
       justification: 'Kegiatan prioritas tambahan.',
       subItems: newSubItems
     };
@@ -333,7 +370,7 @@ export default function App() {
   };
 
   const handleDeleteActivity = (id: string) => {
-    if (confirm('Apakah Anda yakin ingin menghapus kegiatan ini beserta seluruh sub-itemnya?')) {
+    if (confirm('Apakah Anda yakin ingin menghapus kegiatan ini?')) {
       setRapbsList(rapbsList.filter(i => i.id !== id));
       setArkas2027Items(arkas2027Items.filter(i => i.id !== `ARKAS-${id}` && i.activityName !== rapbsList.find(r => r.id === id)?.activityName));
     }
@@ -345,19 +382,27 @@ export default function App() {
     setEditingActivityId(null);
   };
 
-  // CRUD Operations for Sub-Items
+  // Sub-Item CRUD with Nilai Satuan & Months
   const handleAddSubItem = (activityId: string, isArkas: boolean = false) => {
-    const subName = prompt('Masukkan Nama Sub-Item Belanja (cth: Belanja Konsumsi):');
+    const subName = prompt('Masukkan Nama Sub-Item (cth: Honor Narasumber):');
     if (!subName) return;
-    const subCostStr = prompt('Masukkan Biaya Sub-Item (Rp):', '2500000');
-    const subCost = Number(subCostStr) || 2500000;
+    const qtyStr = prompt('Masukkan Jumlah Satuan (Quantity):', '5');
+    const qty = Number(qtyStr) || 5;
+    const unitName = prompt('Masukkan Nama Satuan (cth: orang/jam, paket, eks):', 'orang') || 'paket';
+    const priceStr = prompt('Masukkan Nilai Satuan (Harga Satuan Rp):', '500000');
+    const unitPrice = Number(priceStr) || 500000;
+
+    const total = qty * unitPrice;
 
     const newSub: SubItem = {
       id: `sub-${Date.now()}`,
       itemName: subName,
-      volume: '1 Paket',
-      unitPrice: subCost,
-      total: subCost
+      volume: `${qty} ${unitName}`,
+      quantity: qty,
+      unitName,
+      unitPrice,
+      total,
+      months: [1, 6] // default semester 1 & 2
     };
 
     if (!isArkas) {
@@ -406,10 +451,13 @@ export default function App() {
   };
 
   const handleSaveSubItemEdit = (activityId: string, subId: string, isArkas: boolean = false) => {
+    const total = editSubQty * editSubPrice;
+    const volume = `${editSubQty} ${editSubUnit}`;
+
     if (!isArkas) {
       setRapbsList(rapbsList.map(item => {
         if (item.id === activityId) {
-          const updatedSubs = item.subItems.map(s => s.id === subId ? { ...s, itemName: editSubName, total: editSubTotal, unitPrice: editSubTotal } : s);
+          const updatedSubs = item.subItems.map(s => s.id === subId ? { ...s, itemName: editSubName, quantity: editSubQty, unitPrice: editSubPrice, unitName: editSubUnit, volume, total } : s);
           const newTotal = updatedSubs.reduce((s, sub) => s + sub.total, 0);
           return { ...item, subItems: updatedSubs, total2026: newTotal, unitCost: newTotal };
         }
@@ -418,7 +466,7 @@ export default function App() {
     } else {
       setArkas2027Items(arkas2027Items.map(item => {
         if (item.id === activityId) {
-          const updatedSubs = item.subItems.map(s => s.id === subId ? { ...s, itemName: editSubName, total: editSubTotal, unitPrice: editSubTotal } : s);
+          const updatedSubs = item.subItems.map(s => s.id === subId ? { ...s, itemName: editSubName, quantity: editSubQty, unitPrice: editSubPrice, unitName: editSubUnit, volume, total } : s);
           const newTotal = updatedSubs.reduce((s, sub) => s + sub.total, 0);
           return { ...item, subItems: updatedSubs, allocation: newTotal };
         }
@@ -428,53 +476,73 @@ export default function App() {
     setEditingSubId(null);
   };
 
-  // Export to Excel (CSV)
+  const handleToggleMonth = (activityId: string, subId: string, monthId: number) => {
+    setArkas2027Items(arkas2027Items.map(item => {
+      if (item.id === activityId) {
+        const updatedSubs = item.subItems.map(sub => {
+          if (sub.id === subId) {
+            const hasMonth = sub.months.includes(monthId);
+            const newMonths = hasMonth ? sub.months.filter(m => m !== monthId) : [...sub.months, monthId].sort((a,b)=>a-b);
+            return { ...sub, months: newMonths };
+          }
+          return sub;
+        });
+        return { ...item, subItems: updatedSubs };
+      }
+      return item;
+    }));
+  };
+
+  // Export to Excel (CSV) Final
   const exportToExcel = () => {
+    const finalItems = arkas2027Items.filter(i => i.isArkasFinal);
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Kode Rekening,Uraian Kegiatan / Rincian Item ARKAS 2027,Standar Nasional Pendidikan,Status Target,Alokasi Anggaran (Rp)\n";
-    arkas2027Items.forEach(i => {
-      csvContent += `"${i.code}","${i.activityName} (Utama)","${i.snpStandard}","${i.isMainTarget ? 'Target Utama' : 'Tidak Utama'}",${i.allocation}\n`;
+    csvContent += "Kode Rekening,Uraian Kegiatan / Sub-Item ARKAS Final 2027,SNP,Volume,Nilai Satuan (Rp),Total (Rp),Bulan Pelaksanaan\n";
+    finalItems.forEach(i => {
+      csvContent += `"${i.code}","${i.activityName} (ARKAS FINAL)","${i.snpStandard}",,,${i.allocation},\n`;
       i.subItems.forEach(sub => {
-        csvContent += `"${i.code}","  -> ${sub.itemName}","${i.snpStandard}","Sub-Item",${sub.total}\n`;
+        csvContent += `"${i.code}","  -> ${sub.itemName}","${i.snpStandard}","${sub.volume}",${sub.unitPrice},${sub.total},"[${sub.months.join(', ')}]"\n`;
       });
     });
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "ARKAS_2027_Rincian_Per_Item.csv");
+    link.setAttribute("download", "ARKAS_2027_FINAL_Rincian.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  // Export to Word (MS Word .doc format)
+  // Export to Word Final
   const exportToWord = () => {
+    const finalItems = arkas2027Items.filter(i => i.isArkasFinal);
     const htmlContent = `
       <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-      <head><meta charset='utf-8'><title>Berita Acara ARKAS 2027</title></head>
+      <head><meta charset='utf-8'><title>ARKAS Final 2027</title></head>
       <body style="font-family:Arial, sans-serif; line-height:1.6; padding: 20px;">
         <h2 style="text-align:center; color:#1e1b4b;">PEMERINTAH REPUBLIK INDONESIA</h2>
-        <h3 style="text-align:center; color:#312e81;">BERITA ACARA PENETAPAN TARGET UTAMA & RINCIAN ITEM KEGIATAN ARKAS 2027</h3>
-        <p>Berdasarkan Dokumen RAPBS 2026 yang Diunggah dan Alokasi RKAS Kementerian Rp 33.000.000, berikut adalah rincian kegiatan per item:</p>
-        <table border="1" cellspacing="0" cellpadding="8" style="width:100%; border-collapse:collapse; border-color:#cbd5e1;">
+        <h3 style="text-align:center; color:#312e81;">DOKUMEN PENETAPAN ARKAS FINAL TAHUN 2027</h3>
+        <p>Berdasarkan pemilihan Target Utama dari RAPBS 2026, berikut adalah rincian kegiatan ARKAS Final beserta nilai satuan dan jadwal pelaksanaan per bulan (Jan s.d. Des):</p>
+        <table border="1" cellspacing="0" cellpadding="8" style="width:100%; border-collapse:collapse; border-color:#cbd5e1; font-size:11px;">
           <tr style="background:#e0e7ff; color:#312e81;">
-            <th>Kode</th><th>Uraian Kegiatan & Rincian Per Item ARKAS 2027</th><th>SNP</th><th>Status</th><th>Jumlah (Rp)</th>
+            <th>Kode</th><th>Uraian Kegiatan & Sub-Item ARKAS Final</th><th>Volume</th><th>Nilai Satuan</th><th>Total (Rp)</th><th>Bulan (Jan-Des)</th>
           </tr>
-          ${arkas2027Items.map(i => `
-            <tr style="background:#f8fafc;">
-              <td><b>${i.code}</b></td>
-              <td><b>${i.activityName}</b></td>
-              <td>${i.snpStandard}</td>
-              <td><b>${i.isMainTarget ? 'Target Utama' : 'Tidak Utama'}</b></td>
-              <td style="text-align:right;"><b>Rp ${i.allocation.toLocaleString('id-ID')}</b></td>
+          ${finalItems.map(i => `
+            <tr style="background:#f8fafc; font-weight:bold;">
+              <td>${i.code}</td>
+              <td>${i.activityName}</td>
+              <td>-</td><td>-</td>
+              <td style="text-align:right;">Rp ${i.allocation.toLocaleString('id-ID')}</td>
+              <td>-</td>
             </tr>
             ${i.subItems.map(sub => `
               <tr>
                 <td></td>
-                <td style="padding-left: 20px; color: #475569; font-size: 12px;">- ${sub.itemName} (${sub.volume})</td>
-                <td></td>
-                <td>Sub-Item</td>
-                <td style="text-align:right; font-size: 12px;">Rp ${sub.total.toLocaleString('id-ID')}</td>
+                <td style="padding-left: 20px; color: #475569;">- ${sub.itemName}</td>
+                <td>${sub.volume}</td>
+                <td style="text-align:right;">Rp ${sub.unitPrice.toLocaleString('id-ID')}</td>
+                <td style="text-align:right;">Rp ${sub.total.toLocaleString('id-ID')}</td>
+                <td>Bln: ${sub.months.join(', ')}</td>
               </tr>
             `).join('')}
           `).join('')}
@@ -499,7 +567,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'Berita_Acara_ARKAS_2027_Rincian_Item.doc';
+    link.download = 'ARKAS_2027_FINAL_Dokumen.doc';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -507,21 +575,19 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
-      {/* Top Bar Contract (3 zones) */}
+      {/* Top Bar Contract */}
       <header className="sticky top-0 z-40 flex items-center justify-between gap-8 px-6 py-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        {/* Zone 1: Brand wordmark */}
         <div className="flex items-center gap-3 shrink-0">
           <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/20">
             <Calculator className="w-5 h-5" />
           </div>
           <div>
             <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              ARKAS 2027 <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-xs ml-1.5 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800">CRUD Per-Item</span>
+              ARKAS 2027 <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-xs ml-1.5 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800">Final & Jadwal Jan-Des</span>
             </span>
           </div>
         </div>
 
-        {/* Zone 2: Navigation links */}
         <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-slate-600 dark:text-slate-400">
           <button
             onClick={() => setActiveTab('dashboard')}
@@ -545,7 +611,7 @@ export default function App() {
             onClick={() => setActiveTab('arkas2027')}
             className={`hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 pb-1 ${activeTab === 'arkas2027' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 font-semibold' : ''}`}
           >
-            3. Sortir Target ({arkas2027Items.length})
+            3. Sortir & ARKAS Final ({arkas2027Items.filter(i=>i.isArkasFinal).length})
           </button>
           <button
             onClick={() => setActiveTab('ministry33m')}
@@ -557,11 +623,10 @@ export default function App() {
             onClick={() => setActiveTab('laporan')}
             className={`hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 pb-1 ${activeTab === 'laporan' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 font-semibold' : ''}`}
           >
-            Laporan
+            Laporan Final
           </button>
         </nav>
 
-        {/* Zone 3: Primary action & Theme Toggle */}
         <div className="flex items-center gap-3 shrink-0">
           <button
             onClick={() => setDarkMode(!darkMode)}
@@ -575,7 +640,7 @@ export default function App() {
             className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-all whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Tambah Kegiatan Baru</span>
+            <span>Tambah Kegiatan</span>
           </button>
         </div>
       </header>
@@ -583,13 +648,13 @@ export default function App() {
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-6 py-8">
         
-        {/* Mobile Navigation Tabs */}
+        {/* Mobile Navigation */}
         <div className="flex lg:hidden overflow-x-auto gap-2 mb-6 pb-2 border-b border-slate-200 dark:border-slate-800">
           {[
             { id: 'dashboard', label: 'Dashboard' },
             { id: 'uploadRapbs', label: '1. Upload' },
             { id: 'rapbs2026', label: '2. Data 2026' },
-            { id: 'arkas2027', label: '3. Sortir 2027' },
+            { id: 'arkas2027', label: '3. Sortir & Final' },
             { id: 'ministry33m', label: 'RKAS 33 Juta' },
             { id: 'laporan', label: 'Laporan' }
           ].map(tab => (
@@ -610,29 +675,29 @@ export default function App() {
               <div className="absolute right-0 top-0 translate-x-12 -translate-y-12 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
               <div className="relative z-10 max-w-2xl">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-medium mb-4">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Fitur Lengkap: Edit, Save, & Delete di Setiap Menu dan Sub-Menu</span>
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Nilai Satuan & Jadwal Kegiatan Per-Bulan (Januari s.d. Desember)</span>
                 </div>
                 <h1 className="text-3xl font-extrabold tracking-tight mb-3">
-                  Kelola Anggaran dengan Kontrol Penuh (CRUD)
+                  Pilih dan Tetapkan Item RAPBS Menjadi ARKAS Final 2027
                 </h1>
                 <p className="text-slate-300 text-sm leading-relaxed mb-6">
-                  Anda dapat menambah, mengedit, menyimpan, dan menghapus setiap kegiatan utama maupun sub-item belanja di menu Data 2026 dan Sortir Target 2027.
+                  Setiap sub-item belanja kini memiliki rincian nilai satuan, volume, dan penjadwalan per bulan (Jan s.d. Des). Pilih item mana saja yang masuk ke dalam <strong className="text-amber-300">ARKAS Final</strong>.
                 </p>
                 <div className="flex flex-wrap gap-4">
                   <button
-                    onClick={handleAddActivity}
+                    onClick={() => setActiveTab('arkas2027')}
                     className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-white text-slate-900 rounded-xl hover:bg-slate-100 transition-colors shadow"
                   >
-                    <Plus className="w-4 h-4 text-indigo-600" />
-                    <span>Tambah Kegiatan Baru</span>
+                    <span>Pilih ARKAS Final ({arkas2027Items.filter(i=>i.isArkasFinal).length} Item)</span>
+                    <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => setActiveTab('uploadRapbs')}
                     className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors shadow"
                   >
                     <UploadCloud className="w-4 h-4" />
-                    <span>Upload Dokumen RAPBS</span>
+                    <span>Upload RAPBS Baru</span>
                   </button>
                 </div>
               </div>
@@ -647,29 +712,29 @@ export default function App() {
                 <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                   Rp {totalRapbs2026.toLocaleString('id-ID')}
                 </div>
-                <div className="mt-2 text-xs text-slate-500">{rapbsList.length} kegiatan utama</div>
+                <div className="mt-2 text-xs text-slate-500">{rapbsList.length} kegiatan</div>
+              </div>
+              <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm ring-2 ring-amber-500/30">
+                <div className="flex items-center justify-between text-slate-500 mb-2 text-xs font-medium">
+                  <span>Total ARKAS Final 2027</span>
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                </div>
+                <div className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                  Rp {totalArkasFinal.toLocaleString('id-ID')}
+                </div>
+                <div className="mt-2 text-xs text-slate-500">{arkas2027Items.filter(i=>i.isArkasFinal).length} kegiatan terpilih</div>
               </div>
               <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="flex items-center justify-between text-slate-500 mb-2 text-xs font-medium">
-                  <span>Target Utama ARKAS 2027</span>
-                  <Star className="w-4 h-4 text-amber-500" />
+                  <span>Belum Masuk Final</span>
+                  <Layers className="w-4 h-4 text-slate-400" />
                 </div>
-                <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {arkas2027Items.filter(i => i.isMainTarget).length} Kegiatan
+                <div className="text-2xl font-bold font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                  Rp {(totalArkas2027 - totalArkasFinal).toLocaleString('id-ID')}
                 </div>
-                <div className="mt-2 text-xs text-amber-600">Prioritas utama sekolah</div>
+                <div className="mt-2 text-xs text-slate-500">Opsional / Cadangan</div>
               </div>
               <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div className="flex items-center justify-between text-slate-500 mb-2 text-xs font-medium">
-                  <span>Kegiatan Pendukung</span>
-                  <Layers className="w-4 h-4 text-indigo-600" />
-                </div>
-                <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {arkas2027Items.filter(i => !i.isMainTarget).length} Kegiatan
-                </div>
-                <div className="mt-2 text-xs text-slate-500">Operasional rutin</div>
-              </div>
-              <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm ring-2 ring-indigo-500/20">
                 <div className="flex items-center justify-between text-slate-500 mb-2 text-xs font-medium">
                   <span>RKAS Kementerian</span>
                   <Award className="w-4 h-4 text-amber-500" />
@@ -690,23 +755,11 @@ export default function App() {
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <UploadCloud className="w-6 h-6 text-indigo-600" />
-                  <span>Upload Dokumen RAPBS & Kontrol Penuh (Edit, Save, Delete)</span>
+                  <span>Upload Dokumen RAPBS (Nilai Satuan & Jadwal Jan-Des)</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Unggah file RAPBS Anda. Setiap kegiatan dan sub-menu item belanja dapat diedit, disimpan, atau dihapus secara fleksibel.
+                  Unggah file RAPBS sekolah Anda. Data akan diuraikan ke dalam nilai satuan, kuantitas, dan jadwal pelaksanaan per bulan dari Januari s.d. Desember.
                 </p>
-              </div>
-
-              <div className="bg-indigo-50 dark:bg-indigo-950/40 p-5 rounded-2xl border border-indigo-200 dark:border-indigo-800 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-300 flex items-center gap-2">
-                  <Info className="w-4 h-4" />
-                  <span>Petunjuk Penggunaan CRUD:</span>
-                </h3>
-                <ul className="list-disc list-inside space-y-1.5 text-xs text-indigo-900 dark:text-indigo-200 font-medium">
-                  <li>Unggah dokumen atau muat contoh format untuk mengisi data otomatis.</li>
-                  <li>Di menu <strong>Data 2026</strong> dan <strong>Sortir Target 2027</strong>, Anda dapat mengeklik ikon <strong>Edit</strong> untuk mengubah nama/kode, <strong>Save</strong> untuk menyimpan, atau <strong>Delete</strong> untuk menghapus.</li>
-                  <li>Buka rincian sub-item belanja untuk menambah, mengedit, atau menghapus sub-menu item secara spesifik.</li>
-                </ul>
               </div>
 
               {uploadSuccessMessage && (
@@ -715,20 +768,12 @@ export default function App() {
                     <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                     <span>{uploadSuccessMessage}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setActiveTab('rapbs2026')}
-                      className="px-3 py-1 bg-emerald-600 text-white rounded-lg hover:bg-emerald-500 transition-colors"
-                    >
-                      Buka Data 2026
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('arkas2027')}
-                      className="px-3 py-1 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors"
-                    >
-                      Buka Sortir Target
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => setActiveTab('arkas2027')}
+                    className="px-3 py-1 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors"
+                  >
+                    Buka Sortir & Pilih ARKAS Final
+                  </button>
                 </div>
               )}
 
@@ -811,7 +856,7 @@ export default function App() {
                     className="flex items-center gap-2 px-6 py-3 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow transition-all disabled:opacity-50"
                   >
                     {isUploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    <span>Proses & Isi Otomatis Semua Menu</span>
+                    <span>Proses RAPBS & Siapkan Jadwal Jan-Des</span>
                   </button>
                 </div>
               </div>
@@ -819,25 +864,24 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 3: DATA RAPBS 2026 (WITH EDIT, SAVE, DELETE) */}
+        {/* TAB 3: DATA RAPBS 2026 */}
         {activeTab === 'rapbs2026' && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  2. Data RAPBS 2026 (Menu Utama & Sub-Menu Item Belanja)
+                  2. Data RAPBS 2026 (Nilai Satuan & Rincian)
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  {rapbsList.length > 0 ? `Menampilkan ${rapbsList.length} kegiatan. Anda dapat mengedit, menyimpan, atau menghapus setiap item.` : 'Belum ada data RAPBS.'}
+                  {rapbsList.length > 0 ? `Menampilkan ${rapbsList.length} kegiatan dengan rincian satuan harga.` : 'Belum ada data RAPBS.'}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <button
-                  onClick={handleAddActivity}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors"
+                  onClick={() => setActiveTab('arkas2027')}
+                  className="px-3 py-1.5 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Tambah Kegiatan</span>
+                  Lanjut ke Sortir ARKAS Final &rarr;
                 </button>
                 <span className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
                   Total: Rp {totalRapbs2026.toLocaleString('id-ID')}
@@ -848,212 +892,70 @@ export default function App() {
             {rapbsList.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-12 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
                 <FileSpreadsheet className="w-12 h-12 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data RAPBS 2026. Silakan unggah dokumen atau tambah kegiatan manual.</p>
-                <div className="flex justify-center gap-3">
-                  <button
-                    onClick={() => setActiveTab('uploadRapbs')}
-                    className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors"
-                  >
-                    Upload RAPBS
-                  </button>
-                  <button
-                    onClick={handleAddActivity}
-                    className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold rounded-xl hover:bg-slate-300 transition-colors"
-                  >
-                    Tambah Manual
-                  </button>
-                </div>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data RAPBS 2026.</p>
+                <button
+                  onClick={() => setActiveTab('uploadRapbs')}
+                  className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors"
+                >
+                  Upload RAPBS
+                </button>
               </div>
             ) : (
               <div className="space-y-4">
                 {rapbsList.map(item => {
                   const isExpanded = expandedActivityId === item.id;
-                  const isEditing = editingActivityId === item.id;
-
                   return (
                     <div key={item.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                      <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="space-y-2 flex-1">
-                          {isEditing ? (
-                            <div className="flex flex-wrap gap-2 items-center">
-                              <input
-                                type="text"
-                                value={editCode}
-                                onChange={(e) => setEditCode(e.target.value)}
-                                className="px-2.5 py-1 text-xs font-mono border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
-                                placeholder="Kode Rekening"
-                              />
-                              <input
-                                type="text"
-                                value={editName}
-                                onChange={(e) => setEditName(e.target.value)}
-                                className="px-3 py-1 text-xs font-semibold border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 flex-1 min-w-[200px]"
-                                placeholder="Nama Kegiatan"
-                              />
-                              <input
-                                type="text"
-                                value={editSnp}
-                                onChange={(e) => setEditSnp(e.target.value)}
-                                className="px-2.5 py-1 text-xs border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
-                                placeholder="SNP"
-                              />
-                              <button
-                                onClick={() => handleSaveActivityEdit(item.id)}
-                                className="flex items-center gap-1 px-3 py-1 bg-emerald-600 text-white rounded text-xs font-semibold hover:bg-emerald-500"
-                              >
-                                <Save className="w-3.5 h-3.5" /> Save
-                              </button>
-                              <button
-                                onClick={() => setEditingActivityId(null)}
-                                className="p-1 bg-slate-200 dark:bg-slate-700 rounded text-slate-700 dark:text-slate-300"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              <div className="flex items-center gap-2 text-xs">
-                                <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
-                                  {item.code}
-                                </span>
-                                <span className="text-slate-400">·</span>
-                                <span className="text-slate-600 dark:text-slate-300">{item.snp}</span>
-                              </div>
-                              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                                {item.activityName}
-                              </h3>
-                            </>
-                          )}
+                      <div
+                        onClick={() => setExpandedActivityId(isExpanded ? null : item.id)}
+                        className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
+                              {item.code}
+                            </span>
+                            <span className="text-slate-400">·</span>
+                            <span className="text-slate-600 dark:text-slate-300">{item.snp}</span>
+                          </div>
+                          <h3 className="text-base font-bold text-slate-900 dark:text-white">{item.activityName}</h3>
                         </div>
-
-                        <div className="flex items-center gap-4 justify-between">
+                        <div className="flex items-center gap-6 justify-between">
                           <div className="text-right">
                             <div className="text-xs text-slate-400">Total Anggaran</div>
                             <div className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                               Rp {item.total2026.toLocaleString('id-ID')}
                             </div>
                           </div>
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => {
-                                setEditingActivityId(item.id);
-                                setEditName(item.activityName);
-                                setEditCode(item.code);
-                                setEditSnp(item.snp);
-                              }}
-                              className="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-                              title="Edit Kegiatan"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteActivity(item.id)}
-                              className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
-                              title="Hapus Kegiatan"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => setExpandedActivityId(isExpanded ? null : item.id)}
-                              className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-                            >
-                              <span>{isExpanded ? 'Tutup Sub-Item' : `Sub-Item (${item.subItems.length})`}</span>
-                              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                            </button>
+                          <div className="flex items-center gap-2 text-xs text-indigo-600 font-semibold">
+                            <span>{isExpanded ? 'Tutup' : `${item.subItems.length} Rincian Satuan`}</span>
+                            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                           </div>
                         </div>
                       </div>
 
-                      {/* Sub-items expandable breakdown with CRUD */}
                       {isExpanded && (
-                        <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 p-5 space-y-4">
-                          <div className="flex items-center justify-between">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                              Sub-Menu Item Belanja:
-                            </h4>
-                            <button
-                              onClick={() => handleAddSubItem(item.id, false)}
-                              className="flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-500"
-                            >
-                              <Plus className="w-3.5 h-3.5" /> Tambah Sub-Item
-                            </button>
-                          </div>
-
+                        <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 p-5 space-y-3">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                            Rincian Nilai Satuan & Volume:
+                          </h4>
                           <div className="space-y-2">
-                            {item.subItems.map((sub, idx) => {
-                              const isSubEditing = editingSubId === sub.id;
-                              return (
-                                <div key={sub.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-                                  {isSubEditing ? (
-                                    <div className="flex flex-1 gap-2 items-center mr-4">
-                                      <input
-                                        type="text"
-                                        value={editSubName}
-                                        onChange={(e) => setEditSubName(e.target.value)}
-                                        className="flex-1 px-2 py-1 border rounded text-xs bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
-                                        placeholder="Nama Sub-Item"
-                                      />
-                                      <input
-                                        type="number"
-                                        value={editSubTotal}
-                                        onChange={(e) => setEditSubTotal(Number(e.target.value))}
-                                        className="w-32 px-2 py-1 border rounded text-xs font-mono bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
-                                        placeholder="Nominal Rp"
-                                      />
-                                      <button
-                                        onClick={() => handleSaveSubItemEdit(item.id, sub.id, false)}
-                                        className="px-2.5 py-1 bg-emerald-600 text-white rounded font-semibold"
-                                      >
-                                        Save
-                                      </button>
-                                      <button
-                                        onClick={() => setEditingSubId(null)}
-                                        className="px-2 py-1 bg-slate-200 dark:bg-slate-700 rounded"
-                                      >
-                                        X
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <div className="flex items-center gap-3">
-                                      <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center font-bold">
-                                        {idx + 1}
-                                      </span>
-                                      <div>
-                                        <div className="font-semibold text-slate-900 dark:text-white">{sub.itemName}</div>
-                                        <div className="text-slate-500">Volume: {sub.volume}</div>
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {!isSubEditing && (
-                                    <div className="flex items-center gap-3">
-                                      <div className="font-mono font-bold text-slate-900 dark:text-white">
-                                        Rp {sub.total.toLocaleString('id-ID')}
-                                      </div>
-                                      <button
-                                        onClick={() => {
-                                          setEditingSubId(sub.id);
-                                          setEditSubName(sub.itemName);
-                                          setEditSubTotal(sub.total);
-                                        }}
-                                        className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                                        title="Edit Sub-Item"
-                                      >
-                                        <Edit2 className="w-3.5 h-3.5" />
-                                      </button>
-                                      <button
-                                        onClick={() => handleDeleteSubItem(item.id, sub.id, false)}
-                                        className="p-1 text-red-500 hover:text-red-700"
-                                        title="Hapus Sub-Item"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  )}
+                            {item.subItems.map((sub, idx) => (
+                              <div key={sub.id} className="flex flex-col sm:flex-row sm:items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs gap-3">
+                                <div className="flex items-center gap-3">
+                                  <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 flex items-center justify-center font-bold">
+                                    {idx + 1}
+                                  </span>
+                                  <div>
+                                    <div className="font-semibold text-slate-900 dark:text-white">{sub.itemName}</div>
+                                    <div className="text-slate-500">Kuantitas: {sub.quantity} {sub.unitName} | Harga Satuan: Rp {sub.unitPrice.toLocaleString('id-ID')}</div>
+                                  </div>
                                 </div>
-                              );
-                            })}
+                                <div className="font-mono font-bold text-slate-900 dark:text-white text-right">
+                                  Rp {sub.total.toLocaleString('id-ID')}
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       )}
@@ -1065,27 +967,35 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 4: SORTIR TARGET ARKAS 2027 (WITH EDIT, SAVE, DELETE) */}
+        {/* TAB 4: SORTIR & ARKAS FINAL (DENGAN PILIHAN ARKAS FINAL & JADWAL JAN-DES) */}
         {activeTab === 'arkas2027' && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  3. Sortir Target ARKAS 2027 (Edit, Save, Delete Kegiatan & Sub-Item)
+                  3. Sortir & Penetapan ARKAS Final 2027 (Jadwal Jan s.d. Des)
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Atur status Target Utama, edit nama, simpan perubahan, atau hapus kegiatan dan sub-item sesuai kebutuhan.
+                  Pilih centang <strong className="text-amber-500">"Pilih Jadi ARKAS Final"</strong> untuk memasukkan item ke dokumen resmi, serta tentukan bulan pelaksanaan kegiatan (Jan s.d. Des).
                 </p>
               </div>
-              <div className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-mono border border-indigo-200 dark:border-indigo-800">
-                Total ARKAS 2027: Rp {totalArkas2027.toLocaleString('id-ID')}
+              <div className="flex items-center gap-4">
+                <span className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-mono border border-amber-200 dark:border-amber-800">
+                  Total ARKAS Final: Rp {totalArkasFinal.toLocaleString('id-ID')}
+                </span>
+                <button
+                  onClick={() => setActiveTab('laporan')}
+                  className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors shadow"
+                >
+                  Lihat Dokumen Final &rarr;
+                </button>
               </div>
             </div>
 
             {arkas2027Items.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-12 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
                 <Layers className="w-12 h-12 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data untuk disortir. Silakan unggah dokumen di menu 1. Upload RAPBS.</p>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data. Silakan unggah dokumen di menu 1. Upload RAPBS.</p>
                 <button
                   onClick={() => setActiveTab('uploadRapbs')}
                   className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors"
@@ -1097,69 +1007,33 @@ export default function App() {
               <div className="space-y-4">
                 {arkas2027Items.map(item => {
                   const isExpanded = expandedActivityId === `2027-${item.id}`;
-                  const isEditing = editingActivityId === `2027-${item.id}`;
-
                   return (
-                    <div key={item.id} className={`bg-white dark:bg-slate-900 rounded-2xl border ${item.isMainTarget ? 'border-indigo-300 dark:border-indigo-700 ring-1 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-800'} shadow-sm overflow-hidden`}>
+                    <div key={item.id} className={`bg-white dark:bg-slate-900 rounded-2xl border ${item.isArkasFinal ? 'border-amber-400 dark:border-amber-600 ring-2 ring-amber-500/20' : 'border-slate-200 dark:border-slate-800'} shadow-sm overflow-hidden`}>
                       <div className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
                         <div className="space-y-2 flex-1">
-                          {isEditing ? (
-                            <div className="flex flex-wrap gap-2 items-center">
-                              <input
-                                type="text"
-                                value={editCode}
-                                onChange={(e) => setEditCode(e.target.value)}
-                                className="px-2.5 py-1 text-xs font-mono border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
-                                placeholder="Kode"
-                              />
-                              <input
-                                type="text"
-                                value={editName}
-                                onChange={(e) => setEditName(e.target.value)}
-                                className="px-3 py-1 text-xs font-semibold border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 flex-1 min-w-[200px]"
-                                placeholder="Nama Kegiatan"
-                              />
-                              <button
-                                onClick={() => {
-                                  setArkas2027Items(arkas2027Items.map(i => i.id === item.id ? { ...i, activityName: editName, code: editCode } : i));
-                                  setEditingActivityId(null);
-                                }}
-                                className="px-3 py-1 bg-emerald-600 text-white rounded text-xs font-semibold"
-                              >
-                                Save
-                              </button>
-                              <button
-                                onClick={() => setEditingActivityId(null)}
-                                className="px-2 py-1 bg-slate-200 dark:bg-slate-700 rounded text-xs"
-                              >
-                                X
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              <div className="flex flex-wrap items-center gap-2 text-xs">
-                                <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2.5 py-1 rounded-md border border-indigo-200 dark:border-indigo-800">
-                                  {item.code}
-                                </span>
-                                <span className="text-slate-500">·</span>
-                                <span className="text-slate-600 dark:text-slate-300 font-medium">{item.snpStandard}</span>
-                                <span className="text-slate-500">·</span>
-                                <button
-                                  onClick={() => {
-                                    const updated = arkas2027Items.map(i => i.id === item.id ? { ...i, isMainTarget: !i.isMainTarget } : i);
-                                    setArkas2027Items(updated);
-                                  }}
-                                  className={`px-2.5 py-1 rounded-full font-semibold flex items-center gap-1 transition-colors ${item.isMainTarget ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}
-                                >
-                                  <Star className={`w-3 h-3 ${item.isMainTarget ? 'fill-amber-500 text-amber-500' : ''}`} />
-                                  <span>{item.isMainTarget ? 'Target Utama 2027' : 'Tidak Utama (Rutin)'}</span>
-                                </button>
-                              </div>
-                              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                                {item.activityName}
-                              </h3>
-                            </>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2.5 py-1 rounded-md border border-indigo-200 dark:border-indigo-800">
+                              {item.code}
+                            </span>
+                            <span className="text-slate-500">·</span>
+                            <span className="text-slate-600 dark:text-slate-300 font-medium">{item.snpStandard}</span>
+                            <span className="text-slate-500">·</span>
+                            
+                            {/* Toggle ARKAS Final */}
+                            <button
+                              onClick={() => {
+                                setArkas2027Items(arkas2027Items.map(i => i.id === item.id ? { ...i, isArkasFinal: !i.isArkasFinal } : i));
+                              }}
+                              className={`px-3 py-1 rounded-full font-bold flex items-center gap-1.5 transition-all shadow-sm ${item.isArkasFinal ? 'bg-amber-500 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+                            >
+                              <Star className={`w-3.5 h-3.5 ${item.isArkasFinal ? 'fill-white' : ''}`} />
+                              <span>{item.isArkasFinal ? 'PILIH: ARKAS FINAL' : 'Belum Dipilih Final'}</span>
+                            </button>
+                          </div>
+
+                          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                            {item.activityName}
+                          </h3>
                           <p className="text-xs text-slate-600 dark:text-slate-400">
                             {item.description}
                           </p>
@@ -1172,130 +1046,84 @@ export default function App() {
                               Rp {item.allocation.toLocaleString('id-ID')}
                             </div>
                           </div>
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => {
-                                setEditingActivityId(`2027-${item.id}`);
-                                setEditName(item.activityName);
-                                setEditCode(item.code);
-                              }}
-                              className="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-                              title="Edit Kegiatan"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                if (confirm('Hapus kegiatan ini dari Target ARKAS 2027?')) {
-                                  setArkas2027Items(arkas2027Items.filter(i => i.id !== item.id));
-                                }
-                              }}
-                              className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
-                              title="Hapus Kegiatan"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => setExpandedActivityId(isExpanded ? null : `2027-${item.id}`)}
-                              className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-                            >
-                              <span>{isExpanded ? 'Tutup Rincian' : `Sub-Item (${item.subItems.length})`}</span>
-                              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                            </button>
-                          </div>
+                          <button
+                            onClick={() => setExpandedActivityId(isExpanded ? null : `2027-${item.id}`)}
+                            className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
+                          >
+                            <span>{isExpanded ? 'Tutup Rincian' : `Sub-Item & Jadwal Bulan (${item.subItems.length})`}</span>
+                            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                          </button>
                         </div>
                       </div>
 
-                      {/* Sub-items expandable breakdown with CRUD */}
+                      {/* Sub-items with Nilai Satuan & Monthly Schedule (Jan-Des) */}
                       {isExpanded && (
-                        <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 p-5 space-y-4">
+                        <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 p-6 space-y-5">
                           <div className="flex items-center justify-between">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                              Sub-Menu Item Belanja ARKAS 2027:
+                              Rincian Nilai Satuan & Jadwal Pelaksanaan Per-Bulan (Jan s.d. Des):
                             </h4>
                             <button
                               onClick={() => handleAddSubItem(item.id, true)}
                               className="flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-500"
                             >
-                              <Plus className="w-3.5 h-3.5" /> Tambah Sub-Item
+                              <Plus className="w-3.5 h-3.5" /> Tambah Sub-Item Satuan
                             </button>
                           </div>
 
-                          <div className="space-y-2">
-                            {item.subItems.map((sub, idx) => {
-                              const isSubEditing = editingSubId === `2027-${sub.id}`;
-                              return (
-                                <div key={sub.id} className="flex items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-                                  {isSubEditing ? (
-                                    <div className="flex flex-1 gap-2 items-center mr-4">
-                                      <input
-                                        type="text"
-                                        value={editSubName}
-                                        onChange={(e) => setEditSubName(e.target.value)}
-                                        className="flex-1 px-2 py-1 border rounded text-xs bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
-                                        placeholder="Nama Sub-Item"
-                                      />
-                                      <input
-                                        type="number"
-                                        value={editSubTotal}
-                                        onChange={(e) => setEditSubTotal(Number(e.target.value))}
-                                        className="w-32 px-2 py-1 border rounded text-xs font-mono bg-slate-50 dark:bg-slate-800 dark:border-slate-700"
-                                        placeholder="Nominal Rp"
-                                      />
-                                      <button
-                                        onClick={() => handleSaveSubItemEdit(item.id, sub.id, true)}
-                                        className="px-2.5 py-1 bg-emerald-600 text-white rounded font-semibold"
-                                      >
-                                        Save
-                                      </button>
-                                      <button
-                                        onClick={() => setEditingSubId(null)}
-                                        className="px-2 py-1 bg-slate-200 dark:bg-slate-700 rounded"
-                                      >
-                                        X
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <div className="flex items-center gap-3">
-                                      <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center font-bold">
-                                        {idx + 1}
-                                      </span>
-                                      <div>
-                                        <div className="font-semibold text-slate-900 dark:text-white">{sub.itemName}</div>
-                                        <div className="text-slate-500">Volume: {sub.volume}</div>
+                          <div className="space-y-4">
+                            {item.subItems.map((sub, idx) => (
+                              <div key={sub.id} className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                                  <div className="flex items-center gap-3">
+                                    <span className="w-6 h-6 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 font-bold flex items-center justify-center">
+                                      {idx + 1}
+                                    </span>
+                                    <div>
+                                      <div className="font-bold text-slate-900 dark:text-white">{sub.itemName}</div>
+                                      <div className="text-slate-500">
+                                        Volume: <strong>{sub.quantity} {sub.unitName}</strong> | Nilai Satuan: <strong>Rp {sub.unitPrice.toLocaleString('id-ID')}</strong>
                                       </div>
                                     </div>
-                                  )}
-
-                                  {!isSubEditing && (
-                                    <div className="flex items-center gap-3">
-                                      <div className="font-mono font-bold text-slate-900 dark:text-white">
-                                        Rp {sub.total.toLocaleString('id-ID')}
-                                      </div>
-                                      <button
-                                        onClick={() => {
-                                          setEditingSubId(`2027-${sub.id}`);
-                                          setEditSubName(sub.itemName);
-                                          setEditSubTotal(sub.total);
-                                        }}
-                                        className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                                        title="Edit Sub-Item"
-                                      >
-                                        <Edit2 className="w-3.5 h-3.5" />
-                                      </button>
-                                      <button
-                                        onClick={() => handleDeleteSubItem(item.id, sub.id, true)}
-                                        className="p-1 text-red-500 hover:text-red-700"
-                                        title="Hapus Sub-Item"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  )}
+                                  </div>
+                                  <div className="font-mono font-bold text-slate-900 dark:text-white text-right">
+                                    Total: Rp {sub.total.toLocaleString('id-ID')}
+                                  </div>
                                 </div>
-                              );
-                            })}
+
+                                {/* Month Checkboxes (Jan - Des) */}
+                                <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                                  <div className="text-[11px] font-semibold text-slate-500 mb-2 flex items-center gap-1.5">
+                                    <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+                                    <span>Waktu Kegiatan Per Bulan (Centang bulan pelaksanaan):</span>
+                                  </div>
+                                  <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+                                    {MONTHS_LIST.map(m => {
+                                      const isActive = sub.months.includes(m.id);
+                                      return (
+                                        <button
+                                          key={m.id}
+                                          onClick={() => handleToggleMonth(item.id, sub.id, m.id)}
+                                          className={`py-1 px-1 rounded text-[11px] font-semibold transition-colors text-center border ${isActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100'}`}
+                                        >
+                                          <div>{m.name}</div>
+                                          <div className="text-[9px] opacity-80">{isActive ? '✓' : '·'}</div>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+
+                                <div className="flex justify-end gap-2 pt-1">
+                                  <button
+                                    onClick={() => handleDeleteSubItem(item.id, sub.id, true)}
+                                    className="text-[11px] text-red-600 hover:underline flex items-center gap-1"
+                                  >
+                                    <Trash2 className="w-3 h-3" /> Hapus Sub-Item
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       )}
@@ -1361,9 +1189,9 @@ export default function App() {
                           <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">{item.code}</span>
                           <span className="text-slate-400">·</span>
                           <span className="text-slate-600 dark:text-slate-300">{item.snpStandard}</span>
-                          {item.isMainTarget && (
+                          {item.isArkasFinal && (
                             <span className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold">
-                              Target Utama
+                              ARKAS Final
                             </span>
                           )}
                         </div>
@@ -1394,38 +1222,38 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 6: LAPORAN (WORD / EXCEL / PDF) */}
+        {/* TAB 6: LAPORAN (ARKAS FINAL DENGAN NILAI SATUAN & BULAN JAN-DES) */}
         {activeTab === 'laporan' && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  Unduh Dokumen Laporan Rinci Per-Item (Word / Excel / PDF)
+                  Dokumen Resmi ARKAS Final 2027 (Nilai Satuan & Jadwal Jan-Des)
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Pilih format unduhan untuk Berita Acara dan rincian item belanja kegiatan ARKAS 2027.
+                  Menampilkan item yang telah dipilih sebagai <strong>ARKAS Final</strong>, lengkap dengan nilai satuan dan penjadwalan per bulan.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   onClick={exportToWord}
-                  disabled={arkas2027Items.length === 0}
+                  disabled={arkas2027Items.filter(i=>i.isArkasFinal).length === 0}
                   className="flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors shadow disabled:opacity-50"
                 >
                   <FileText className="w-4 h-4" />
-                  <span>Unduh Word Per-Item (.doc)</span>
+                  <span>Unduh Word (.doc)</span>
                 </button>
                 <button
                   onClick={exportToExcel}
-                  disabled={arkas2027Items.length === 0}
+                  disabled={arkas2027Items.filter(i=>i.isArkasFinal).length === 0}
                   className="flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-colors shadow disabled:opacity-50"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
-                  <span>Unduh Excel Per-Item (.csv)</span>
+                  <span>Unduh Excel (.csv)</span>
                 </button>
                 <button
                   onClick={() => window.print()}
-                  disabled={arkas2027Items.length === 0}
+                  disabled={arkas2027Items.filter(i=>i.isArkasFinal).length === 0}
                   className="flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors shadow disabled:opacity-50"
                 >
                   <Printer className="w-4 h-4" />
@@ -1434,15 +1262,15 @@ export default function App() {
               </div>
             </div>
 
-            {arkas2027Items.length === 0 ? (
+            {arkas2027Items.filter(i => i.isArkasFinal).length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-12 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
                 <FileText className="w-12 h-12 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data laporan. Silakan unggah dokumen di menu 1. Upload RAPBS.</p>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada item yang dipilih sebagai ARKAS Final. Silakan centang item di menu 3. Sortir & ARKAS Final.</p>
                 <button
-                  onClick={() => setActiveTab('uploadRapbs')}
+                  onClick={() => setActiveTab('arkas2027')}
                   className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors"
                 >
-                  Ke Laman Upload RAPBS
+                  Pilih ARKAS Final Sekarang
                 </button>
               </div>
             ) : (
@@ -1452,10 +1280,10 @@ export default function App() {
                     PEMERINTAH REPUBLIK INDONESIA
                   </h3>
                   <h2 className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-2">
-                    BERITA ACARA PENETAPAN TARGET UTAMA & RINCIAN PER-ITEM ARKAS 2027
+                    DOKUMEN PENETAPAN ARKAS FINAL TAHUN 2027
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
-                    Berdasarkan Dokumen RAPBS 2026 yang Diunggah dan Alokasi RKAS Kementerian Rp 33.000.000
+                    Dilengkapi Nilai Satuan, Volume, dan Jadwal Pelaksanaan Bulan (Januari s.d. Desember)
                   </p>
                 </div>
 
@@ -1464,30 +1292,32 @@ export default function App() {
                     <thead>
                       <tr className="bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                         <th className="p-3">Kode</th>
-                        <th className="p-3">Uraian Kegiatan & Rincian Item ARKAS 2027</th>
-                        <th className="p-3">Status</th>
+                        <th className="p-3">Uraian Kegiatan & Rincian Item ARKAS Final</th>
+                        <th className="p-3">Volume</th>
+                        <th className="p-3 text-right">Nilai Satuan</th>
                         <th className="p-3 text-right">Jumlah (Rp)</th>
+                        <th className="p-3 text-center">Bulan (Jan-Des)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {arkas2027Items.map(i => (
+                      {arkas2027Items.filter(i => i.isArkasFinal).map(i => (
                         <React.Fragment key={i.id}>
                           <tr className="bg-slate-50/80 dark:bg-slate-800/50 font-bold">
                             <td className="p-3 font-mono text-indigo-600 dark:text-indigo-400">{i.code}</td>
-                            <td className="p-3 text-slate-900 dark:text-white">{i.activityName}</td>
-                            <td className="p-3">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${i.isMainTarget ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
-                                {i.isMainTarget ? 'Target Utama' : 'Tidak Utama'}
-                              </span>
-                            </td>
+                            <td className="p-3 text-slate-900 dark:text-white" colSpan={3}>{i.activityName}</td>
                             <td className="p-3 text-right font-mono tabular-nums text-slate-900 dark:text-white">Rp {i.allocation.toLocaleString('id-ID')}</td>
+                            <td className="p-3 text-center">-</td>
                           </tr>
                           {i.subItems.map(sub => (
                             <tr key={sub.id} className="text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900">
                               <td className="p-2"></td>
-                              <td className="p-2 pl-6 text-xs">- {sub.itemName} ({sub.volume})</td>
-                              <td className="p-2 text-[10px] text-slate-400">Sub-Item</td>
+                              <td className="p-2 pl-6 text-xs">- {sub.itemName}</td>
+                              <td className="p-2 text-xs">{sub.volume}</td>
+                              <td className="p-2 text-right font-mono text-xs tabular-nums">Rp {sub.unitPrice.toLocaleString('id-ID')}</td>
                               <td className="p-2 text-right font-mono text-xs tabular-nums">Rp {sub.total.toLocaleString('id-ID')}</td>
+                              <td className="p-2 text-center text-[11px] font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                                {sub.months.length > 0 ? sub.months.join(', ') : 'Belum diatur'}
+                              </td>
                             </tr>
                           ))}
                         </React.Fragment>
