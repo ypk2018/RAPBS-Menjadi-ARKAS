@@ -30,7 +30,8 @@ import {
   FileUp,
   Check,
   Star,
-  FileCode
+  FileCode,
+  Info
 } from 'lucide-react';
 
 interface RapbsItem {
@@ -62,15 +63,16 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'uploadRapbs' | 'rapbs2026' | 'arkas2027' | 'ministry33m' | 'aiAdvisor' | 'laporan'>('uploadRapbs');
   
-  // State for RAPBS 2026 (Starts clean / empty until user uploads)
+  // State for RAPBS 2026
   const [rapbsList, setRapbsList] = useState<RapbsItem[]>([]);
   const [uploadText, setUploadText] = useState<string>('');
   const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [uploadSuccessMessage, setUploadSuccessMessage] = useState<string>('');
   
   // State for Ministry Allocation (Rp 33.000.000)
   const [ministryTotal] = useState<number>(33000000);
   
-  // State for ARKAS 2027 Prioritized Activities (Starts clean / empty until uploaded)
+  // State for ARKAS 2027 Prioritized Activities
   const [arkas2027Items, setArkas2027Items] = useState<ArkasPriority2027[]>([]);
 
   // AI Analysis State
@@ -78,9 +80,9 @@ export default function App() {
     'Silakan unggah dokumen RAPBS 2026 (Word, PDF, Excel) Anda untuk memulai analisis AI dan penentuan target utama ARKAS 2027.'
   );
   const [aiRecommendations, setAiRecommendations] = useState<string[]>([
-    'Unggah dokumen RAPBS 2026 Anda pada menu Upload.',
-    'AI akan otomatis menyortir kegiatan mana yang menjadi Target Utama dan Tidak Utama.',
-    'Alokasikan dana RKAS Kementerian Rp 33.000.000 pada pos kegiatan prioritas.'
+    'Ikuti petunjuk di halaman Upload RAPBS.',
+    'Data yang diunggah akan otomatis masuk ke menu Data 2026.',
+    'Selanjutnya data akan disortir otomatis menjadi Target Utama dan Tidak Utama di menu Sortir Target 2027.'
   ]);
 
   // Handle dark mode toggle on root
@@ -99,7 +101,7 @@ export default function App() {
     .filter(item => item.ministryFunded)
     .reduce((acc, item) => acc + item.allocation, 0);
 
-  // Handle File Upload & AI Parsing for Word, PDF, Excel, CSV, Text
+  // Handle File Upload & AI Parsing with automated workflow: Upload -> Data 2026 -> Sortir Target 2027
   const handleUploadAndParse = async () => {
     if (!uploadText.trim()) {
       alert('Silakan unggah file Word/PDF/Excel atau masukkan teks RAPBS 2026 terlebih dahulu.');
@@ -107,6 +109,7 @@ export default function App() {
     }
 
     setIsUploading(true);
+    setUploadSuccessMessage('');
     try {
       const res = await fetch('/api/arkas/parse-upload', {
         method: 'POST',
@@ -115,9 +118,10 @@ export default function App() {
       });
       const json = await res.json();
       if (json.success && json.items && json.items.length > 0) {
+        // 1. Simpan ke Data 2026
         setRapbsList(json.items);
         
-        // Populate ARKAS 2027 dynamically from uploaded items
+        // 2. Otomatis masuk ke Sortir Target 2027
         const newArkasItems: ArkasPriority2027[] = json.items.map((item: RapbsItem, index: number) => {
           const isMain = index < 3 || item.category.toLowerCase().includes('pembelajaran') || item.category.toLowerCase().includes('mutu') || item.category.toLowerCase().includes('sarana');
           return {
@@ -135,14 +139,9 @@ export default function App() {
           };
         });
         setArkas2027Items(newArkasItems);
-        setAiSummary(`Berhasil mem-parsing ${json.items.length} kegiatan dari dokumen terunggah. Sistem telah menyortir kegiatan utama dan mengalokasikan anggaran untuk tahun 2027.`);
-        setAiRecommendations([
-          'Tinjau kembali kegiatan yang berstatus "Target Utama" pada menu Sortir Target 2027.',
-          'Pastikan alokasi dana RKAS Kementerian Rp 33.000.000 terserap optimal.',
-          'Cetak Berita Acara pada menu Laporan setelah selesai.'
-        ]);
-        alert(`Berhasil! Dokumen berhasil diunggah dan seluruh bagian data (RAPBS 2026 & ARKAS 2027) telah terisi otomatis.`);
-        setActiveTab('dashboard');
+        
+        setUploadSuccessMessage(`Berhasil! ${json.items.length} item data telah otomatis tersimpan di [Data 2026] dan masuk ke [Sortir Target 2027].`);
+        alert(`Berhasil memproses dokumen! Data telah tersimpan di Data 2026 dan masuk ke Sortir Target 2027.`);
       } else {
         alert('Gagal mengekstrak item dari dokumen. Pastikan format teks RAPBS jelas.');
       }
@@ -178,7 +177,7 @@ export default function App() {
       <body style="font-family:Arial, sans-serif; line-height:1.6; padding: 20px;">
         <h2 style="text-align:center; color:#1e1b4b;">PEMERINTAH REPUBLIK INDONESIA</h2>
         <h3 style="text-align:center; color:#312e81;">BERITA ACARA PENETAPAN TARGET UTAMA & ANGGARAN ARKAS 2027</h3>
-        <p>Berdasarkan Dokumen RAPBS 2026 (Word/PDF/Excel) yang diunggah dan Alokasi RKAS Kementerian Rp 33.000.000, berikut adalah rincian kegiatan:</p>
+        <p>Berdasarkan Dokumen RAPBS 2026 yang Diunggah dan Alokasi RKAS Kementerian Rp 33.000.000, berikut adalah rincian kegiatan:</p>
         <table border="1" cellspacing="0" cellpadding="8" style="width:100%; border-collapse:collapse; border-color:#cbd5e1;">
           <tr style="background:#e0e7ff; color:#312e81;">
             <th>Kode</th><th>Uraian Kegiatan ARKAS 2027</th><th>SNP</th><th>Status Target</th><th>Alokasi (Rp)</th>
@@ -247,19 +246,19 @@ export default function App() {
             onClick={() => setActiveTab('uploadRapbs')}
             className={`hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 pb-1 ${activeTab === 'uploadRapbs' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 font-semibold' : ''}`}
           >
-            Upload RAPBS
+            1. Upload RAPBS
           </button>
           <button
             onClick={() => setActiveTab('rapbs2026')}
             className={`hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 pb-1 ${activeTab === 'rapbs2026' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 font-semibold' : ''}`}
           >
-            Data 2026 ({rapbsList.length})
+            2. Data 2026 ({rapbsList.length})
           </button>
           <button
             onClick={() => setActiveTab('arkas2027')}
             className={`hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 pb-1 ${activeTab === 'arkas2027' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 font-semibold' : ''}`}
           >
-            Sortir Target 2027 ({arkas2027Items.length})
+            3. Sortir Target 2027 ({arkas2027Items.length})
           </button>
           <button
             onClick={() => setActiveTab('ministry33m')}
@@ -289,7 +288,7 @@ export default function App() {
             className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-all whitespace-nowrap shrink-0"
           >
             <UploadCloud className="w-4 h-4" />
-            <span>Upload Dokumen</span>
+            <span>Mulai Upload</span>
           </button>
         </div>
       </header>
@@ -301,9 +300,9 @@ export default function App() {
         <div className="flex lg:hidden overflow-x-auto gap-2 mb-6 pb-2 border-b border-slate-200 dark:border-slate-800">
           {[
             { id: 'dashboard', label: 'Dashboard' },
-            { id: 'uploadRapbs', label: 'Upload' },
-            { id: 'rapbs2026', label: 'Data 2026' },
-            { id: 'arkas2027', label: 'Sortir 2027' },
+            { id: 'uploadRapbs', label: '1. Upload' },
+            { id: 'rapbs2026', label: '2. Data 2026' },
+            { id: 'arkas2027', label: '3. Sortir 2027' },
             { id: 'ministry33m', label: 'RKAS 33 Juta' },
             { id: 'laporan', label: 'Laporan' }
           ].map(tab => (
@@ -325,15 +324,15 @@ export default function App() {
               <div className="relative z-10 max-w-2xl">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-medium mb-4">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Status: {rapbsList.length > 0 ? `${rapbsList.length} Item RAPBS Terunggah` : 'Belum Ada Dokumen Terunggah'}</span>
+                  <span>Status: {rapbsList.length > 0 ? `${rapbsList.length} Item RAPBS Terunggah & Tersortir` : 'Belum Ada Dokumen Terunggah'}</span>
                 </div>
                 <h1 className="text-3xl font-extrabold tracking-tight mb-3">
-                  {rapbsList.length > 0 ? 'Analisis ARKAS 2027 Aktif' : 'Silakan Unggah Dokumen RAPBS Terlebih Dahulu'}
+                  {rapbsList.length > 0 ? 'Data Siap Dikelola di Data 2026 & Sortir Target 2027' : 'Ikuti Petunjuk di Laman Upload RAPBS'}
                 </h1>
                 <p className="text-slate-300 text-sm leading-relaxed mb-6">
                   {rapbsList.length > 0
-                    ? 'Data RAPBS 2026 telah terisi dan disortir otomatis menjadi Target Utama ARKAS 2027.'
-                    : 'Unggah file Word (.doc, .docx), PDF (.pdf), Excel / CSV (.xls, .xlsx, .csv) RAPBS 2026 Anda agar seluruh bagian data terisi secara otomatis.'}
+                    ? 'Data telah berpindah otomatis ke Data 2026 dan masuk ke Sortir Target 2027.'
+                    : 'Unggah file Word (.doc, .docx), PDF (.pdf), Excel / CSV (.xls, .xlsx, .csv) di menu Upload RAPBS untuk mulai.'}
                 </p>
                 <div className="flex flex-wrap gap-4">
                   <button
@@ -341,15 +340,23 @@ export default function App() {
                     className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-white text-slate-900 rounded-xl hover:bg-slate-100 transition-colors shadow"
                   >
                     <UploadCloud className="w-4 h-4 text-indigo-600" />
-                    <span>{rapbsList.length > 0 ? 'Upload Ulang Dokumen RAPBS' : 'Upload Dokumen RAPBS Sekarang'}</span>
+                    <span>Ke Laman Upload RAPBS</span>
                   </button>
                   {rapbsList.length > 0 && (
-                    <button
-                      onClick={() => setActiveTab('arkas2027')}
-                      className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors shadow"
-                    >
-                      <span>Lihat Sortir Target 2027</span>
-                    </button>
+                    <>
+                      <button
+                        onClick={() => setActiveTab('rapbs2026')}
+                        className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors shadow"
+                      >
+                        <span>Lihat Data 2026</span>
+                      </button>
+                      <button
+                        onClick={() => setActiveTab('arkas2027')}
+                        className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-amber-600 text-white rounded-xl hover:bg-amber-500 transition-colors shadow"
+                      >
+                        <span>Sortir Target 2027</span>
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -400,19 +407,60 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 2: UPLOAD RAPBS */}
+        {/* TAB 2: UPLOAD RAPBS (DENGAN PERINTAH JELAS) */}
         {activeTab === 'uploadRapbs' && (
           <div className="space-y-6">
             <div className="bg-white dark:bg-slate-900 p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <UploadCloud className="w-6 h-6 text-indigo-600" />
-                  <span>Tempat Unggah Dokumen RAPBS (Word / PDF / Excel)</span>
+                  <span>Laman Perintah & Upload Dokumen RAPBS (Word / PDF / Excel)</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Unggah file RAPBS sekolah Anda. Data akan otomatis mengisi seluruh bagian RAPBS 2026, Sortir Target 2027, dan Laporan.
+                  Ikuti perintah di bawah ini agar data Anda otomatis tersimpan di <strong>Data 2026</strong> dan langsung masuk ke <strong>Sortir Target 2027</strong>.
                 </p>
               </div>
+
+              {/* PETUNJUK / PERINTAH PENGGUNAAN */}
+              <div className="bg-indigo-50 dark:bg-indigo-950/40 p-5 rounded-2xl border border-indigo-200 dark:border-indigo-800 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-300 flex items-center gap-2">
+                  <Info className="w-4 h-4" />
+                  <span>Perintah & Langkah Kerja Otomatis:</span>
+                </h3>
+                <ol className="list-decimal list-inside space-y-2 text-xs text-indigo-900 dark:text-indigo-200 font-medium">
+                  <li>Unggah file RAPBS sekolah Anda (Format <strong>Word, PDF, Excel, CSV, atau Text</strong>) melalui area unggah di bawah, atau muat contoh format dokumen.</li>
+                  <li>Klik tombol <strong className="underline">"Proses & Pindahkan Otomatis"</strong>.</li>
+                  <li>Sistem AI akan mengekstrak seluruh kegiatan dan anggaran secara instan:
+                    <ul className="list-disc list-inside ml-5 mt-1 space-y-1 text-slate-700 dark:text-slate-300">
+                      <li>Semua data mentah akan tersimpan rapi di menu <strong>Data 2026</strong>.</li>
+                      <li>Semua kegiatan akan otomatis disortir menjadi <strong>Target Utama</strong> dan <strong>Tidak Utama</strong> di menu <strong>Sortir Target 2027</strong>.</li>
+                    </ul>
+                  </li>
+                </ol>
+              </div>
+
+              {uploadSuccessMessage && (
+                <div className="bg-emerald-50 dark:bg-emerald-950/60 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    <span>{uploadSuccessMessage}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setActiveTab('rapbs2026')}
+                      className="px-3 py-1 bg-emerald-600 text-white rounded-lg hover:bg-emerald-500 transition-colors"
+                    >
+                      Buka Data 2026
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('arkas2027')}
+                      className="px-3 py-1 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors"
+                    >
+                      Buka Sortir Target 2027
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-4">
                 <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 text-center bg-slate-50/50 dark:bg-slate-800/40 hover:border-indigo-500 transition-colors">
@@ -450,7 +498,7 @@ export default function App() {
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                        Klik untuk unggah file Word, PDF, Excel, atau CSV RAPBS
+                        Klik untuk pilih file Word, PDF, Excel, atau CSV RAPBS
                       </p>
                       <p className="text-xs text-slate-500 mt-1">Mendukung .pdf, .docx, .xlsx, .csv, .txt</p>
                     </div>
@@ -493,7 +541,7 @@ export default function App() {
                     className="flex items-center gap-2 px-6 py-3 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow transition-all disabled:opacity-50"
                   >
                     {isUploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    <span>Proses & Isi Otomatis Semua Bagian (AI)</span>
+                    <span>Proses & Pindahkan Otomatis ke Data 2026 & Sortir Target</span>
                   </button>
                 </div>
               </div>
@@ -507,26 +555,34 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  Data Sumber: RAPBS Tahun 2026
+                  2. Data RAPBS Tahun 2026 (Hasil Upload Otomatis)
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  {rapbsList.length > 0 ? `Menampilkan ${rapbsList.length} item dari dokumen terunggah.` : 'Belum ada data RAPBS.'}
+                  {rapbsList.length > 0 ? `Menampilkan ${rapbsList.length} item data yang bersumber dari dokumen terunggah.` : 'Belum ada data RAPBS.'}
                 </p>
               </div>
-              <div className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
-                Total: Rp {totalRapbs2026.toLocaleString('id-ID')}
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setActiveTab('arkas2027')}
+                  className="px-3 py-1.5 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition-colors"
+                >
+                  Lanjut ke Sortir Target 2027 &rarr;
+                </button>
+                <span className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
+                  Total: Rp {totalRapbs2026.toLocaleString('id-ID')}
+                </span>
               </div>
             </div>
 
             {rapbsList.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-12 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
                 <FileSpreadsheet className="w-12 h-12 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data RAPBS 2026 yang diunggah.</p>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data RAPBS 2026. Silakan ikuti perintah di menu 1. Upload RAPBS.</p>
                 <button
                   onClick={() => setActiveTab('uploadRapbs')}
                   className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors"
                 >
-                  Upload Dokumen RAPBS Sekarang
+                  Ke Laman Upload RAPBS
                 </button>
               </div>
             ) : (
@@ -571,10 +627,10 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  Sortir Kegiatan: Target Utama vs Tidak Utama (ARKAS 2027)
+                  3. Sortir Kegiatan: Target Utama vs Tidak Utama (ARKAS 2027)
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Atur status kegiatan menjadi <strong>Target Utama</strong> atau <strong>Tidak Utama</strong> serta sesuaikan anggarannya.
+                  Data dari dokumen RAPBS telah otomatis disortir. Atur status kegiatan menjadi <strong>Target Utama</strong> atau <strong>Tidak Utama</strong> serta sesuaikan anggarannya.
                 </p>
               </div>
               <div className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-mono border border-indigo-200 dark:border-indigo-800">
@@ -585,12 +641,12 @@ export default function App() {
             {arkas2027Items.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-12 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
                 <Layers className="w-12 h-12 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada kegiatan ARKAS 2027. Silakan unggah dokumen RAPBS terlebih dahulu.</p>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data untuk disortir. Silakan ikuti perintah di menu 1. Upload RAPBS.</p>
                 <button
                   onClick={() => setActiveTab('uploadRapbs')}
                   className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors"
                 >
-                  Upload Dokumen RAPBS Sekarang
+                  Ke Laman Upload RAPBS
                 </button>
               </div>
             ) : (
@@ -783,12 +839,12 @@ export default function App() {
             {arkas2027Items.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-12 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
                 <FileText className="w-12 h-12 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data laporan. Silakan unggah dokumen RAPBS terlebih dahulu.</p>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada data laporan. Silakan ikuti perintah di menu 1. Upload RAPBS.</p>
                 <button
                   onClick={() => setActiveTab('uploadRapbs')}
                   className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors"
                 >
-                  Upload Dokumen RAPBS Sekarang
+                  Ke Laman Upload RAPBS
                 </button>
               </div>
             ) : (
@@ -832,7 +888,7 @@ export default function App() {
                   </table>
                 </div>
 
-                <div className="grid grid-cols-2 gap-8 pt-8 border-t border-slate-200 dark:border-slate-800 text-sm">
+                <div className="kotak-tanda-tangan grid grid-cols-2 gap-8 pt-8 border-t border-slate-200 dark:border-slate-800 text-sm">
                   <div className="text-center space-y-16">
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white">Ketua Komite Sekolah</p>
