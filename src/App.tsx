@@ -37,9 +37,7 @@ import {
   Edit2,
   Save,
   X,
-  Calendar,
-  CheckSquare,
-  Square
+  Calendar
 } from 'lucide-react';
 
 interface SubItem {
@@ -309,15 +307,15 @@ export default function App() {
             allocation: item.total2026,
             ministryFunded: index < 2 && ministryTotal > 0,
             isMainTarget: isMain,
-            isArkasFinal: isMain, // Default main target is selected as ARKAS Final
+            isArkasFinal: isMain,
             justification: isMain ? 'Target Utama Rapor Pendidikan 2027.' : 'Kegiatan Rutin / Pendukung.',
             subItems: item.subItems
           };
         });
         setArkas2027Items(newArkasItems);
         
-        setUploadSuccessMessage(`Berhasil! ${parsedItems.length} item data lengkap dengan nilai satuan & waktu per bulan (Jan-Des) telah siap.`);
-        alert(`Berhasil memproses dokumen! Data nilai satuan dan jadwal per bulan telah siap disortir menjadi ARKAS Final.`);
+        setUploadSuccessMessage(`Berhasil! ${parsedItems.length} item lengkap dengan nilai satuan, nilai total, dan bulan kegiatan telah siap.`);
+        alert(`Berhasil memproses dokumen! Data nilai satuan, nilai total, dan bulan kegiatan Jan-Des telah siap.`);
         setActiveTab('arkas2027');
       } else {
         alert('Gagal mengekstrak item dari dokumen.');
@@ -326,7 +324,7 @@ export default function App() {
     }
   };
 
-  // CRUD Operations for Main Activities
+  // Add Activity
   const handleAddActivity = () => {
     const name = prompt('Masukkan Nama Kegiatan Baru:');
     if (!name) return;
@@ -382,13 +380,13 @@ export default function App() {
     setEditingActivityId(null);
   };
 
-  // Sub-Item CRUD with Nilai Satuan & Months
+  // Sub-Item CRUD with Nilai Satuan & Total & Months
   const handleAddSubItem = (activityId: string, isArkas: boolean = false) => {
     const subName = prompt('Masukkan Nama Sub-Item (cth: Honor Narasumber):');
     if (!subName) return;
-    const qtyStr = prompt('Masukkan Jumlah Satuan (Quantity):', '5');
+    const qtyStr = prompt('Masukkan Kuantitas (Jumlah Satuan):', '5');
     const qty = Number(qtyStr) || 5;
-    const unitName = prompt('Masukkan Nama Satuan (cth: orang/jam, paket, eks):', 'orang') || 'paket';
+    const unitName = prompt('Masukkan Nama Satuan (cth: orang/jam, paket, eks):', 'paket') || 'paket';
     const priceStr = prompt('Masukkan Nilai Satuan (Harga Satuan Rp):', '500000');
     const unitPrice = Number(priceStr) || 500000;
 
@@ -402,7 +400,7 @@ export default function App() {
       unitName,
       unitPrice,
       total,
-      months: [1, 6] // default semester 1 & 2
+      months: [1, 6]
     };
 
     if (!isArkas) {
@@ -493,27 +491,27 @@ export default function App() {
     }));
   };
 
-  // Export to Excel (CSV) Final
+  // Export to Excel (CSV) Final with Nilai Satuan & Total & Bulan
   const exportToExcel = () => {
     const finalItems = arkas2027Items.filter(i => i.isArkasFinal);
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Kode Rekening,Uraian Kegiatan / Sub-Item ARKAS Final 2027,SNP,Volume,Nilai Satuan (Rp),Total (Rp),Bulan Pelaksanaan\n";
+    csvContent += "Kode Rekening,Uraian Kegiatan / Rincian Item ARKAS Final 2027,SNP,Volume,Nilai Satuan (Rp),Nilai Total (Rp),Bulan Belanja/Kegiatan\n";
     finalItems.forEach(i => {
       csvContent += `"${i.code}","${i.activityName} (ARKAS FINAL)","${i.snpStandard}",,,${i.allocation},\n`;
       i.subItems.forEach(sub => {
-        csvContent += `"${i.code}","  -> ${sub.itemName}","${i.snpStandard}","${sub.volume}",${sub.unitPrice},${sub.total},"[${sub.months.join(', ')}]"\n`;
+        csvContent += `"${i.code}","  -> ${sub.itemName}","${i.snpStandard}","${sub.volume}",${sub.unitPrice},${sub.total},"[${sub.months.join(', ')}]\n`;
       });
     });
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "ARKAS_2027_FINAL_Rincian.csv");
+    link.setAttribute("download", "ARKAS_2027_FINAL_Nilai_Satuan_Total.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  // Export to Word Final
+  // Export to Word Final with Nilai Satuan & Total & Bulan
   const exportToWord = () => {
     const finalItems = arkas2027Items.filter(i => i.isArkasFinal);
     const htmlContent = `
@@ -522,10 +520,10 @@ export default function App() {
       <body style="font-family:Arial, sans-serif; line-height:1.6; padding: 20px;">
         <h2 style="text-align:center; color:#1e1b4b;">PEMERINTAH REPUBLIK INDONESIA</h2>
         <h3 style="text-align:center; color:#312e81;">DOKUMEN PENETAPAN ARKAS FINAL TAHUN 2027</h3>
-        <p>Berdasarkan pemilihan Target Utama dari RAPBS 2026, berikut adalah rincian kegiatan ARKAS Final beserta nilai satuan dan jadwal pelaksanaan per bulan (Jan s.d. Des):</p>
+        <p>Rincian kegiatan, nilai satuan, nilai total, dan bulan belanja/kegiatan (Januari s.d. Desember):</p>
         <table border="1" cellspacing="0" cellpadding="8" style="width:100%; border-collapse:collapse; border-color:#cbd5e1; font-size:11px;">
           <tr style="background:#e0e7ff; color:#312e81;">
-            <th>Kode</th><th>Uraian Kegiatan & Sub-Item ARKAS Final</th><th>Volume</th><th>Nilai Satuan</th><th>Total (Rp)</th><th>Bulan (Jan-Des)</th>
+            <th>Kode</th><th>Uraian Kegiatan & Sub-Item</th><th>Volume</th><th>Nilai Satuan</th><th>Nilai Total</th><th>Bulan Belanja</th>
           </tr>
           ${finalItems.map(i => `
             <tr style="background:#f8fafc; font-weight:bold;">
@@ -541,7 +539,7 @@ export default function App() {
                 <td style="padding-left: 20px; color: #475569;">- ${sub.itemName}</td>
                 <td>${sub.volume}</td>
                 <td style="text-align:right;">Rp ${sub.unitPrice.toLocaleString('id-ID')}</td>
-                <td style="text-align:right;">Rp ${sub.total.toLocaleString('id-ID')}</td>
+                <td style="text-align:right;"><b>Rp ${sub.total.toLocaleString('id-ID')}</b></td>
                 <td>Bln: ${sub.months.join(', ')}</td>
               </tr>
             `).join('')}
@@ -567,7 +565,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'ARKAS_2027_FINAL_Dokumen.doc';
+    link.download = 'ARKAS_2027_FINAL_Nilai_Satuan_Total.doc';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -583,7 +581,7 @@ export default function App() {
           </div>
           <div>
             <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              ARKAS 2027 <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-xs ml-1.5 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800">Final & Jadwal Jan-Des</span>
+              ARKAS 2027 <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-xs ml-1.5 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800">Nilai Satuan & Total</span>
             </span>
           </div>
         </div>
@@ -675,21 +673,21 @@ export default function App() {
               <div className="absolute right-0 top-0 translate-x-12 -translate-y-12 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
               <div className="relative z-10 max-w-2xl">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-medium mb-4">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>Nilai Satuan & Jadwal Kegiatan Per-Bulan (Januari s.d. Desember)</span>
+                  <DollarSign className="w-3.5 h-3.5" />
+                  <span>Nilai Satuan, Nilai Total, & Bulan Belanja Terintegrasi</span>
                 </div>
                 <h1 className="text-3xl font-extrabold tracking-tight mb-3">
-                  Pilih dan Tetapkan Item RAPBS Menjadi ARKAS Final 2027
+                  Kelola Nilai Satuan dan Nilai Total Bulanan ARKAS Final 2027
                 </h1>
                 <p className="text-slate-300 text-sm leading-relaxed mb-6">
-                  Setiap sub-item belanja kini memiliki rincian nilai satuan, volume, dan penjadwalan per bulan (Jan s.d. Des). Pilih item mana saja yang masuk ke dalam <strong className="text-amber-300">ARKAS Final</strong>.
+                  Setiap rincian item belanja kini menyajikan secara transparan <strong>Nilai Satuan</strong>, <strong>Nilai Total</strong>, serta <strong>Bulan Pelaksanaan Belanja</strong> dari Januari s.d. Desember.
                 </p>
                 <div className="flex flex-wrap gap-4">
                   <button
                     onClick={() => setActiveTab('arkas2027')}
                     className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-white text-slate-900 rounded-xl hover:bg-slate-100 transition-colors shadow"
                   >
-                    <span>Pilih ARKAS Final ({arkas2027Items.filter(i=>i.isArkasFinal).length} Item)</span>
+                    <span>Sortir & Pilih ARKAS Final ({arkas2027Items.filter(i=>i.isArkasFinal).length})</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
@@ -697,7 +695,7 @@ export default function App() {
                     className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-500 transition-colors shadow"
                   >
                     <UploadCloud className="w-4 h-4" />
-                    <span>Upload RAPBS Baru</span>
+                    <span>Upload Dokumen Baru</span>
                   </button>
                 </div>
               </div>
@@ -734,7 +732,7 @@ export default function App() {
                 </div>
                 <div className="mt-2 text-xs text-slate-500">Opsional / Cadangan</div>
               </div>
-              <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm ring-2 ring-indigo-500/20">
                 <div className="flex items-center justify-between text-slate-500 mb-2 text-xs font-medium">
                   <span>RKAS Kementerian</span>
                   <Award className="w-4 h-4 text-amber-500" />
@@ -755,10 +753,10 @@ export default function App() {
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <UploadCloud className="w-6 h-6 text-indigo-600" />
-                  <span>Upload Dokumen RAPBS (Nilai Satuan & Jadwal Jan-Des)</span>
+                  <span>Upload Dokumen RAPBS (Nilai Satuan, Nilai Total, & Bulan Belanja)</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Unggah file RAPBS sekolah Anda. Data akan diuraikan ke dalam nilai satuan, kuantitas, dan jadwal pelaksanaan per bulan dari Januari s.d. Desember.
+                  Unggah file RAPBS. Sistem otomatis menghitung <strong>Nilai Satuan</strong>, <strong>Nilai Total</strong>, dan menjadwalkan <strong>Bulan Belanja</strong> dari Januari s.d. Desember.
                 </p>
               </div>
 
@@ -856,7 +854,7 @@ export default function App() {
                     className="flex items-center gap-2 px-6 py-3 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow transition-all disabled:opacity-50"
                   >
                     {isUploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    <span>Proses RAPBS & Siapkan Jadwal Jan-Des</span>
+                    <span>Proses RAPBS & Hitung Nilai Satuan / Total</span>
                   </button>
                 </div>
               </div>
@@ -870,10 +868,10 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  2. Data RAPBS 2026 (Nilai Satuan & Rincian)
+                  2. Data RAPBS 2026 (Nilai Satuan & Nilai Total)
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  {rapbsList.length > 0 ? `Menampilkan ${rapbsList.length} kegiatan dengan rincian satuan harga.` : 'Belum ada data RAPBS.'}
+                  {rapbsList.length > 0 ? `Menampilkan ${rapbsList.length} kegiatan dengan rincian nilai satuan dan total.` : 'Belum ada data RAPBS.'}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -928,7 +926,7 @@ export default function App() {
                             </div>
                           </div>
                           <div className="flex items-center gap-2 text-xs text-indigo-600 font-semibold">
-                            <span>{isExpanded ? 'Tutup' : `${item.subItems.length} Rincian Satuan`}</span>
+                            <span>{isExpanded ? 'Tutup' : `${item.subItems.length} Rincian Nilai Satuan`}</span>
                             {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                           </div>
                         </div>
@@ -937,7 +935,7 @@ export default function App() {
                       {isExpanded && (
                         <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 p-5 space-y-3">
                           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                            Rincian Nilai Satuan & Volume:
+                            Rincian Nilai Satuan & Nilai Total Item Belanja:
                           </h4>
                           <div className="space-y-2">
                             {item.subItems.map((sub, idx) => (
@@ -948,11 +946,13 @@ export default function App() {
                                   </span>
                                   <div>
                                     <div className="font-semibold text-slate-900 dark:text-white">{sub.itemName}</div>
-                                    <div className="text-slate-500">Kuantitas: {sub.quantity} {sub.unitName} | Harga Satuan: Rp {sub.unitPrice.toLocaleString('id-ID')}</div>
+                                    <div className="text-slate-500">
+                                      Volume: {sub.quantity} {sub.unitName} | Nilai Satuan: <strong>Rp {sub.unitPrice.toLocaleString('id-ID')}</strong>
+                                    </div>
                                   </div>
                                 </div>
                                 <div className="font-mono font-bold text-slate-900 dark:text-white text-right">
-                                  Rp {sub.total.toLocaleString('id-ID')}
+                                  Nilai Total: Rp {sub.total.toLocaleString('id-ID')}
                                 </div>
                               </div>
                             ))}
@@ -967,16 +967,16 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 4: SORTIR & ARKAS FINAL (DENGAN PILIHAN ARKAS FINAL & JADWAL JAN-DES) */}
+        {/* TAB 4: SORTIR & ARKAS FINAL (DENGAN NILAI SATUAN, TOTAL, & BULAN) */}
         {activeTab === 'arkas2027' && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  3. Sortir & Penetapan ARKAS Final 2027 (Jadwal Jan s.d. Des)
+                  3. Sortir & Penetapan ARKAS Final 2027 (Nilai Satuan, Total, & Bulan Jan-Des)
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Pilih centang <strong className="text-amber-500">"Pilih Jadi ARKAS Final"</strong> untuk memasukkan item ke dokumen resmi, serta tentukan bulan pelaksanaan kegiatan (Jan s.d. Des).
+                  Centang <strong className="text-amber-500">"Pilih Jadi ARKAS Final"</strong>, periksa Nilai Satuan dan Nilai Total, serta centang bulan belanja.
                 </p>
               </div>
               <div className="flex items-center gap-4">
@@ -1019,7 +1019,6 @@ export default function App() {
                             <span className="text-slate-600 dark:text-slate-300 font-medium">{item.snpStandard}</span>
                             <span className="text-slate-500">·</span>
                             
-                            {/* Toggle ARKAS Final */}
                             <button
                               onClick={() => {
                                 setArkas2027Items(arkas2027Items.map(i => i.id === item.id ? { ...i, isArkasFinal: !i.isArkasFinal } : i));
@@ -1034,14 +1033,11 @@ export default function App() {
                           <h3 className="text-base font-bold text-slate-900 dark:text-white">
                             {item.activityName}
                           </h3>
-                          <p className="text-xs text-slate-600 dark:text-slate-400">
-                            {item.description}
-                          </p>
                         </div>
 
                         <div className="flex items-center gap-6 justify-between md:justify-end border-t md:border-t-0 pt-4 md:pt-0 border-slate-100 dark:border-slate-800">
                           <div className="text-right">
-                            <div className="text-xs text-slate-500 mb-0.5">Alokasi Anggaran</div>
+                            <div className="text-xs text-slate-500 mb-0.5">Total Anggaran</div>
                             <div className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                               Rp {item.allocation.toLocaleString('id-ID')}
                             </div>
@@ -1050,24 +1046,24 @@ export default function App() {
                             onClick={() => setExpandedActivityId(isExpanded ? null : `2027-${item.id}`)}
                             className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
                           >
-                            <span>{isExpanded ? 'Tutup Rincian' : `Sub-Item & Jadwal Bulan (${item.subItems.length})`}</span>
+                            <span>{isExpanded ? 'Tutup Rincian' : `Nilai Satuan & Bulan (${item.subItems.length})`}</span>
                             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                           </button>
                         </div>
                       </div>
 
-                      {/* Sub-items with Nilai Satuan & Monthly Schedule (Jan-Des) */}
+                      {/* Sub-items with Nilai Satuan, Nilai Total, and Months */}
                       {isExpanded && (
                         <div className="bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-800 p-6 space-y-5">
                           <div className="flex items-center justify-between">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                              Rincian Nilai Satuan & Jadwal Pelaksanaan Per-Bulan (Jan s.d. Des):
+                              Rincian Nilai Satuan, Nilai Total, & Bulan Belanja (Jan s.d. Des):
                             </h4>
                             <button
                               onClick={() => handleAddSubItem(item.id, true)}
                               className="flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-500"
                             >
-                              <Plus className="w-3.5 h-3.5" /> Tambah Sub-Item Satuan
+                              <Plus className="w-3.5 h-3.5" /> Tambah Sub-Item Belanja
                             </button>
                           </div>
 
@@ -1081,13 +1077,16 @@ export default function App() {
                                     </span>
                                     <div>
                                       <div className="font-bold text-slate-900 dark:text-white">{sub.itemName}</div>
-                                      <div className="text-slate-500">
-                                        Volume: <strong>{sub.quantity} {sub.unitName}</strong> | Nilai Satuan: <strong>Rp {sub.unitPrice.toLocaleString('id-ID')}</strong>
+                                      <div className="text-slate-500 mt-0.5">
+                                        Volume: <strong>{sub.quantity} {sub.unitName}</strong> | Nilai Satuan: <strong className="text-indigo-600">Rp {sub.unitPrice.toLocaleString('id-ID')}</strong>
                                       </div>
                                     </div>
                                   </div>
-                                  <div className="font-mono font-bold text-slate-900 dark:text-white text-right">
-                                    Total: Rp {sub.total.toLocaleString('id-ID')}
+                                  <div className="text-right">
+                                    <div className="text-[10px] text-slate-400 uppercase tracking-wide">Nilai Total Belanja</div>
+                                    <div className="font-mono font-bold text-base text-slate-900 dark:text-white">
+                                      Rp {sub.total.toLocaleString('id-ID')}
+                                    </div>
                                   </div>
                                 </div>
 
@@ -1095,7 +1094,7 @@ export default function App() {
                                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
                                   <div className="text-[11px] font-semibold text-slate-500 mb-2 flex items-center gap-1.5">
                                     <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-                                    <span>Waktu Kegiatan Per Bulan (Centang bulan pelaksanaan):</span>
+                                    <span>Bulan Belanja / Kegiatan (Centang bulan pelaksanaan):</span>
                                   </div>
                                   <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
                                     {MONTHS_LIST.map(m => {
@@ -1222,16 +1221,16 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 6: LAPORAN (ARKAS FINAL DENGAN NILAI SATUAN & BULAN JAN-DES) */}
+        {/* TAB 6: LAPORAN (DENGAN NILAI SATUAN, NILAI TOTAL, & BULAN BELANJA) */}
         {activeTab === 'laporan' && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  Dokumen Resmi ARKAS Final 2027 (Nilai Satuan & Jadwal Jan-Des)
+                  Dokumen Resmi ARKAS Final 2027 (Nilai Satuan, Nilai Total, & Bulan Belanja)
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Menampilkan item yang telah dipilih sebagai <strong>ARKAS Final</strong>, lengkap dengan nilai satuan dan penjadwalan per bulan.
+                  Menampilkan item ARKAS Final dengan rincian Nilai Satuan, Nilai Total, dan Bulan Pelaksanaan.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -1265,7 +1264,7 @@ export default function App() {
             {arkas2027Items.filter(i => i.isArkasFinal).length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-12 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
                 <FileText className="w-12 h-12 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada item yang dipilih sebagai ARKAS Final. Silakan centang item di menu 3. Sortir & ARKAS Final.</p>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Belum ada item yang dipilih sebagai ARKAS Final.</p>
                 <button
                   onClick={() => setActiveTab('arkas2027')}
                   className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-500 transition-colors"
@@ -1283,7 +1282,7 @@ export default function App() {
                     DOKUMEN PENETAPAN ARKAS FINAL TAHUN 2027
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
-                    Dilengkapi Nilai Satuan, Volume, dan Jadwal Pelaksanaan Bulan (Januari s.d. Desember)
+                    Dilengkapi Nilai Satuan, Nilai Total, dan Bulan Pelaksanaan Belanja (Januari s.d. Desember)
                   </p>
                 </div>
 
@@ -1292,11 +1291,11 @@ export default function App() {
                     <thead>
                       <tr className="bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                         <th className="p-3">Kode</th>
-                        <th className="p-3">Uraian Kegiatan & Rincian Item ARKAS Final</th>
+                        <th className="p-3">Uraian Kegiatan & Sub-Item</th>
                         <th className="p-3">Volume</th>
                         <th className="p-3 text-right">Nilai Satuan</th>
-                        <th className="p-3 text-right">Jumlah (Rp)</th>
-                        <th className="p-3 text-center">Bulan (Jan-Des)</th>
+                        <th className="p-3 text-right">Nilai Total</th>
+                        <th className="p-3 text-center">Bulan Belanja</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1314,7 +1313,7 @@ export default function App() {
                               <td className="p-2 pl-6 text-xs">- {sub.itemName}</td>
                               <td className="p-2 text-xs">{sub.volume}</td>
                               <td className="p-2 text-right font-mono text-xs tabular-nums">Rp {sub.unitPrice.toLocaleString('id-ID')}</td>
-                              <td className="p-2 text-right font-mono text-xs tabular-nums">Rp {sub.total.toLocaleString('id-ID')}</td>
+                              <td className="p-2 text-right font-mono text-xs tabular-nums font-bold">Rp {sub.total.toLocaleString('id-ID')}</td>
                               <td className="p-2 text-center text-[11px] font-mono font-semibold text-indigo-600 dark:text-indigo-400">
                                 {sub.months.length > 0 ? sub.months.join(', ') : 'Belum diatur'}
                               </td>
