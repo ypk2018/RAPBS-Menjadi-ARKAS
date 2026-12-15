@@ -131,11 +131,16 @@ export default function App() {
     .reduce((acc, item) => acc + item.allocation, 0);
 
   // Generate exactly format 3 granular sub-items with unit price, qty, unit name, and months
+  // Generate separated distinct expenditure sub-items (Honorarium, Listrik, Internet, Air, ATK, Konsumsi, Perawatan)
   const generateSubItems = (activityName: string, total: number): SubItem[] => {
-    const part1 = Math.round(total * 0.4);
-    const part2 = Math.round(total * 0.35);
-    const part3 = total - part1 - part2;
-    
+    const pHonor = Math.round(total * 0.25);
+    const pListrik = Math.round(total * 0.12);
+    const pInternet = Math.round(total * 0.12);
+    const pAir = Math.round(total * 0.08);
+    const pAtk = Math.round(total * 0.15);
+    const pKonsumsi = Math.round(total * 0.13);
+    const pPerawatan = total - pHonor - pListrik - pInternet - pAir - pAtk - pKonsumsi;
+
     return [
       {
         id: `sub-${Math.random().toString(36).substring(2, 9)}-1`,
@@ -143,29 +148,69 @@ export default function App() {
         volume: '12 Orang x 1 Bulan',
         quantity: 12,
         unitName: 'orang/bln',
-        unitPrice: Math.round(part1 / 12),
-        total: part1,
+        unitPrice: Math.max(10000, Math.round(pHonor / 12)),
+        total: pHonor,
         months: [1, 3, 6, 9, 12]
       },
       {
         id: `sub-${Math.random().toString(36).substring(2, 9)}-2`,
-        itemName: 'Belanja Alat Tulis Kantor (ATK) & Penggandaan Modul',
-        volume: '5 Paket',
-        quantity: 5,
-        unitName: 'paket',
-        unitPrice: Math.round(part2 / 5),
-        total: part2,
-        months: [1, 7]
+        itemName: 'Belanja Daya & Jasa Listrik',
+        volume: '12 Bulan',
+        quantity: 12,
+        unitName: 'bulan',
+        unitPrice: Math.max(10000, Math.round(pListrik / 12)),
+        total: pListrik,
+        months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
       },
       {
         id: `sub-${Math.random().toString(36).substring(2, 9)}-3`,
-        itemName: 'Belanja Konsumsi Rapat Koordinasi / Kegiatan',
-        volume: '10 Kotak x 4 Sesi',
+        itemName: 'Belanja Langganan Jaringan Internet',
+        volume: '12 Bulan',
+        quantity: 12,
+        unitName: 'bulan',
+        unitPrice: Math.max(10000, Math.round(pInternet / 12)),
+        total: pInternet,
+        months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      },
+      {
+        id: `sub-${Math.random().toString(36).substring(2, 9)}-4`,
+        itemName: 'Belanja Air / PAM',
+        volume: '12 Bulan',
+        quantity: 12,
+        unitName: 'bulan',
+        unitPrice: Math.max(10000, Math.round(pAir / 12)),
+        total: pAir,
+        months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      },
+      {
+        id: `sub-${Math.random().toString(36).substring(2, 9)}-5`,
+        itemName: 'Belanja Alat Tulis Kantor (ATK) & Penggandaan',
+        volume: '5 Paket',
+        quantity: 5,
+        unitName: 'paket',
+        unitPrice: Math.max(10000, Math.round(pAtk / 5)),
+        total: pAtk,
+        months: [1, 7]
+      },
+      {
+        id: `sub-${Math.random().toString(36).substring(2, 9)}-6`,
+        itemName: 'Belanja Konsumsi Rapat & Kegiatan',
+        volume: '40 Kotak',
         quantity: 40,
         unitName: 'kotak',
-        unitPrice: Math.round(part3 / 40),
-        total: part3,
+        unitPrice: Math.max(10000, Math.round(pKonsumsi / 40)),
+        total: pKonsumsi,
         months: [2, 5, 8, 11]
+      },
+      {
+        id: `sub-${Math.random().toString(36).substring(2, 9)}-7`,
+        itemName: 'Belanja Pemeliharaan & Perawatan Sarana Prasarana',
+        volume: '2 Kegiatan',
+        quantity: 2,
+        unitName: 'kegiatan',
+        unitPrice: Math.max(10000, Math.round(pPerawatan / 2)),
+        total: pPerawatan,
+        months: [6, 12]
       }
     ];
   };
