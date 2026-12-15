@@ -1,0 +1,6 @@
+{
+  "name": "ARKAS 2027 Smart Budgeting",
+  "description": "Aplikasi perencanaan dan penganggaran sekolah cerdas konversi RAPBS 2026 ke ARKAS 2027 dengan prioritas AI dan alokasi dana RKAS Kementerian Rp 33.000.000.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
