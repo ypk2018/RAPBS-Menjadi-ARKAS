@@ -615,13 +615,13 @@ export default function App() {
             onClick={() => setActiveTab('rapbs2026')}
             className={`hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 pb-1 ${activeTab === 'rapbs2026' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 font-semibold' : ''}`}
           >
-            2. Data 2026 ({rapbsList.length})
+            2. Data Mentah RAPBS ({rapbsList.length})
           </button>
           <button
             onClick={() => setActiveTab('arkas2027')}
             className={`hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 pb-1 ${activeTab === 'arkas2027' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 font-semibold' : ''}`}
           >
-            3. Sortir Target & ARKAS Final ({arkas2027Items.filter(i=>i.isArkasFinal).length})
+            3. Verifikasi Admin & Sortir ARKAS ({arkas2027Items.filter(i=>i.isArkasFinal).length})
           </button>
           <button
             onClick={() => setActiveTab('ministry33m')}
